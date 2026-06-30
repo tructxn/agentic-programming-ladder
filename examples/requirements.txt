@@ -1,0 +1,6 @@
+# Rungs 0–6
+openai>=1.40
+pyyaml>=6.0
+
+# Rung 7 only (optional)
+dspy>=2.5

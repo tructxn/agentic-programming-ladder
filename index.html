@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From Prompting to Programming — The Agent Abstraction Ladder</title>
+<style>
+  :root{
+    --bg:#fbfbf9; --ink:#1a1a1a; --mut:#6b6b6b; --line:#e3e3df;
+    --card:#ffffff; --code:#f4f4f1; --accent:#b5482e;
+    --ok:#2f7d4f; --warn:#b8860b; --miss:#b03a2e; --proto:#7a5cc0; --emerg:#2563a8;
+    --mono:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.65 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:820px;margin:0 auto;padding:0 22px}
+  code,kbd{font-family:var(--mono);font-size:.86em}
+
+  /* nav */
+  nav{position:sticky;top:0;background:rgba(251,251,249,.9);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);z-index:9}
+  nav .wrap{display:flex;gap:20px;align-items:center;height:52px;font-family:var(--mono);
+    font-size:13px;flex-wrap:wrap}
+  nav b{color:var(--accent)}
+  nav a{color:var(--mut)}
+
+  /* hero */
+  header.hero{padding:74px 0 30px;border-bottom:1px solid var(--line)}
+  .kicker{font-family:var(--mono);font-size:12.5px;letter-spacing:.13em;
+    text-transform:uppercase;color:var(--accent)}
+  h1{font-size:40px;line-height:1.12;margin:.35em 0 .25em;letter-spacing:-.02em}
+  .lede{font-size:19px;color:#333;max-width:680px}
+  .badges{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px;font-family:var(--mono);font-size:12.5px}
+  .badge{border:1px solid var(--line);background:var(--card);padding:6px 11px;border-radius:3px}
+  .badge b{color:var(--accent);font-size:15px}
+
+  section{padding:48px 0;border-bottom:1px solid var(--line)}
+  h2{font-size:13px;font-family:var(--mono);letter-spacing:.12em;text-transform:uppercase;
+    color:var(--mut);margin:0 0 18px}
+  h3{font-size:23px;margin:.2em 0 .5em;letter-spacing:-.01em}
+  p{margin:0 0 16px}
+  .big{font-size:21px;line-height:1.55}
+  blockquote{margin:0;padding:14px 20px;border-left:3px solid var(--accent);
+    background:var(--card);font-size:18px}
+
+  /* ladder */
+  .rung{border:1px solid var(--line);background:var(--card);border-radius:6px;
+    margin:16px 0;overflow:hidden}
+  .rung > .head{display:flex;gap:14px;align-items:baseline;padding:16px 18px}
+  .lv{font-family:var(--mono);font-size:13px;color:#fff;background:var(--ink);
+    padding:3px 9px;border-radius:3px;white-space:nowrap}
+  .rung h3{margin:0;font-size:19px}
+  .map{color:var(--mut);font-size:14px;margin-left:2px}
+  .st{margin-left:auto;font-family:var(--mono);font-size:12px;padding:3px 9px;
+    border-radius:20px;white-space:nowrap;border:1px solid}
+  .st.ok{color:var(--ok);border-color:var(--ok)}
+  .st.warn{color:var(--warn);border-color:var(--warn)}
+  .st.miss{color:var(--miss);border-color:var(--miss)}
+  .st.proto{color:var(--proto);border-color:var(--proto)}
+  .st.emerg{color:var(--emerg);border-color:var(--emerg)}
+  .rung .body{padding:0 18px 16px;color:#333}
+  .rung .body p{margin:0 0 10px}
+  details{margin-top:8px;border-top:1px dashed var(--line);padding-top:10px}
+  summary{cursor:pointer;font-family:var(--mono);font-size:12.5px;color:var(--accent)}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:5px;
+    padding:13px 15px;overflow:auto;font-family:var(--mono);font-size:12.5px;line-height:1.5;margin:10px 0 4px}
+  .file{font-family:var(--mono);font-size:12px;color:var(--mut)}
+
+  .here{display:flex;align-items:center;gap:12px;margin:18px 0;
+    font-family:var(--mono);font-size:13px;color:var(--accent)}
+  .here:before,.here:after{content:"";flex:1;height:1px;background:var(--accent);opacity:.4}
+
+  table{width:100%;border-collapse:collapse;font-size:14.5px;margin:6px 0}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+  td .s{font-family:var(--mono);font-size:12px}
+  .ref{font-size:14px;color:#333;margin:0 0 10px;padding-left:18px;text-indent:-18px}
+  footer{padding:40px 0 70px;color:var(--mut);font-size:13.5px;font-family:var(--mono)}
+  .pill{display:inline-block;font-family:var(--mono);font-size:11px;border:1px solid var(--line);
+    padding:1px 7px;border-radius:20px;color:var(--mut)}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <b>prompting → programming</b>
+  <a href="#thesis">Thesis</a>
+  <a href="#ladder">Ladder</a>
+  <a href="#output">Live output</a>
+  <a href="#scorecard">Scorecard</a>
+  <a href="#gaps">Gaps</a>
+  <a href="#papers">Papers</a>
+  <a href="#bottom">Bottom line</a>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <div class="kicker">The Agent Abstraction Ladder</div>
+  <h1>Stop prompting. Start programming agents.</h1>
+  <p class="lede">Most agent systems are still hand-written prompts, re-run by hand until they look right.
+  The leverage is to <b>declare</b> agents as composable programs and <b>run them inside a deterministic
+  pipe</b> — calling the model narrowly at typed nodes, and routing requests through a capability gateway.</p>
+  <div class="badges">
+    <span class="badge"><b>8</b> rungs</span>
+    <span class="badge"><b>7</b> runnable on a <b>free</b> key</span>
+    <span class="badge"><b>1</b> winning coding pattern</span>
+    <span class="badge">all <b>7</b> rungs run <b>live</b></span>
+  </div>
+</div></header>
+
+<section id="thesis"><div class="wrap">
+  <h2>The core insight</h2>
+  <blockquote>A prompt is the agent equivalent of a hard-coded string. Software stopped being strings
+  decades ago — it became functions, types, composition, interfaces, and compilers. Agents are climbing
+  the same ladder, just thirty years compressed into three.</blockquote>
+  <p class="big" style="margin-top:22px">The question this page answers: <b>what would it look like if
+  declaring an agent were as systematic as writing software</b> — declare, compose, extend, reuse,
+  route through a gateway, and <b>run in a pipe instead of re-prompting?</b></p>
+  <p>Each rung below is a programming abstraction applied to agents, with a <b>runnable</b> Python example
+  (in <code>examples/</code>) that runs for free through OpenRouter. The shape of the climb matters more
+  than any one rung: the higher you go, the less the system depends on a single prompt being perfect.</p>
+</div></section>
+
+<section id="ladder"><div class="wrap">
+  <h2>The ladder — each rung is runnable</h2>
+
+  <!-- 0 -->
+  <div class="rung">
+    <div class="head"><span class="lv">L0</span><h3>Raw prompt</h3>
+      <span class="map">· a string in, text out</span><span class="st ok">✓ solved · the pain</span></div>
+    <div class="body">
+      <p>The baseline. No structure, no reuse, no verification. Wrong output? Edit the string, run again.
+      This <em>is</em> "prompting over and over".</p>
+      <details><summary>▶ show code</summary>
+<pre>resp = client.chat.completions.create(
+    model=MODEL,
+    messages=[{"role":"user",
+        "content":"Classify urgency: 'Payments are down!' One word."}])
+print(resp.choices[0].message.content)   # just a string</pre>
+        <div class="file">examples/00_raw_prompt.py</div>
+      </details>
+    </div>
+  </div>
+
+  <!-- 1 -->
+  <div class="rung">
+    <div class="head"><span class="lv">L1</span><h3>Typed function</h3>
+      <span class="map">· declare input → output</span><span class="st ok">✓ solved</span></div>
+    <div class="body">
+      <p>Wrap the prompt as a function with a declared signature. Force JSON out, parse into a typed
+      object. Now it composes and you can test it.</p>
+      <details><summary>▶ show code</summary>
+<pre>@dataclass
+class Triage:
+    urgency: str   # low | medium | high
+    reason: str
+
+def triage(ticket: str) -> Triage:
+    ...                       # force JSON, parse into the type
+    return Triage(**_json(out))</pre>
+        <div class="file">examples/01_typed_function.py</div>
+      </details>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <div class="rung">
+    <div class="head"><span class="lv">L2</span><h3>Composition</h3>
+      <span class="map">· functional, reuse</span><span class="st ok">✓ solved</span></div>
+    <div class="body">
+      <p>Small typed nodes composed into a pipeline. A pipeline is just function composition — swap,
+      reorder, and recombine nodes without touching the others.</p>
+      <details><summary>▶ show code</summary>
+<pre>def pipe(*funcs):
+    return lambda x: reduce(lambda acc, f: f(acc), funcs, x)
+
+pipe(translate_en, summarize)(spanish_text)
+pipe(translate_en, to_title)(spanish_text)   # same nodes, new pipe</pre>
+        <div class="file">examples/02_composition.py</div>
+      </details>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <div class="rung">
+    <div class="head"><span class="lv">L3</span><h3>Extends / OOP</h3>
+      <span class="map">· specialize by subclassing</span><span class="st proto">◐ proto</span></div>
+    <div class="body">
+      <p>A base <code>Agent</code> holds shared machinery; subclasses extend it — override the system
+      prompt, or override <code>run()</code> to add pre/post-processing. Works via the host language;
+      there is no <em>agent-native</em> type system yet.</p>
+      <details><summary>▶ show code</summary>
+<pre>class Agent:
+    system = "You are helpful."
+    def run(self, user): ...
+
+class Summarizer(Agent):
+    system = "Summarize in 3 bullets."
+
+class Shouter(Agent):
+    def run(self, user):
+        return super().run(user).upper()   # reuse + transform</pre>
+        <div class="file">examples/03_extends_oop.py</div>
+      </details>
+    </div>
+  </div>
+
+  <div class="here">⬇ &nbsp;THE LEAP HAPPENING NOW (2026)&nbsp; ⬇</div>
+
+  <!-- 4 -->
+  <div class="rung">
+    <div class="head"><span class="lv">L4</span><h3>Declarative spec</h3>
+      <span class="map">· agent as data, not code</span><span class="st emerg">◎ emerging</span></div>
+    <div class="body">
+      <p>Agents live in YAML as <b>data</b>; a tiny generic runtime runs any agent by name. Add an agent =
+      edit the file, write zero new code. This is the seed of <b>Open Agent Spec</b> / Agent Definition
+      Language — declare once, run on many runtimes.</p>
+      <details><summary>▶ show code</summary>
+<pre># agents.yaml
+agents:
+  summarizer: {system: "Summarize in 3 bullets."}
+  translator: {system: "Translate to French."}
+
+# runtime (generic)
+def run_agent(name, text):
+    spec = SPEC["agents"][name]
+    return call(system=spec["system"], user=text)</pre>
+        <div class="file">examples/04_declarative_spec.py + agents.yaml</div>
+      </details>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <div class="rung" style="border-color:var(--accent);border-width:2px">
+    <div class="head"><span class="lv" style="background:var(--accent)">L5 ★</span>
+      <h3>Deterministic pipe + verify gate</h3>
+      <span class="map">· the coding pattern</span><span class="st ok">✓ winning pattern</span></div>
+    <div class="body">
+      <p><b>The keystone rung.</b> generate → <b>verify (run real tests)</b> → on failure feed the error
+      back → retry. The LLM is a <em>narrow node</em>; the pipe and the gate are deterministic code. This
+      is "run in the pipe", not "prompt over and over by hand". The verify gate is what makes it reliable.</p>
+      <details open><summary>▶ show code</summary>
+<pre>def pipe(task, max_rounds=4):
+    feedback = None
+    for r in range(1, max_rounds+1):
+        code = generate(task, feedback)
+        ok, msg = verify(code)          # deterministic: actually runs tests
+        if ok: return code
+        feedback = f"{msg}\n\nCode was:\n{code}"   # structured error back in
+
+# proven offline:
+#   correct impl -> (True,  'all tests passed')
+#   buggy   impl -> (False, 'is_prime(2) returned False, expected True')</pre>
+        <div class="file">examples/05_pipe_verify_gate.py — fully self-verifying</div>
+      </details>
+    </div>
+  </div>
+
+  <!-- 6 -->
+  <div class="rung">
+    <div class="head"><span class="lv">L6</span><h3>Capability gateway</h3>
+      <span class="map">· an API gateway, but for agents</span><span class="st proto">◐ proto</span></div>
+    <div class="body">
+      <p>Agents publish capability cards. A router matches a generic natural-language request to the best
+      agent and dispatches it — routing by <b>meaning</b>, not URL path. The agent-tier analogue of an API
+      gateway (cf. A2A Agent Cards, agentgateway).</p>
+      <details><summary>▶ show code</summary>
+<pre>REGISTRY = {
+  "billing": {"can":"refunds, invoices, charges", ...},
+  "tech":    {"can":"bugs, errors, login problems", ...},
+  "sales":   {"can":"pricing, plans, upgrades", ...},
+}
+def dispatch(request):
+    name = route(request)        # match capability, not path
+    return name, run(REGISTRY[name], request)</pre>
+        <div class="file">examples/06_capability_gateway.py</div>
+      </details>
+    </div>
+  </div>
+
+  <!-- 7 -->
+  <div class="rung">
+    <div class="head"><span class="lv">L7</span><h3>Compile / optimize the node</h3>
+      <span class="map">· stop hand-tuning prompts</span><span class="st emerg">◎ emerging</span></div>
+    <div class="body">
+      <p>Define a typed signature + a metric + a few examples, and let <b>DSPy</b> compile the prompt
+      (instructions + few-shot demos) against the metric. The opposite of prompting over and over: you
+      optimize against a <em>number</em>. (GEPA pushes this to whole trajectories.)</p>
+      <details><summary>▶ show code</summary>
+<pre>class Triage(dspy.Signature):
+    ticket: str = dspy.InputField()
+    urgency: str = dspy.OutputField(desc="low|medium|high")
+
+compiled = dspy.BootstrapFewShot(metric=metric).compile(
+    dspy.ChainOfThought(Triage), trainset=examples)</pre>
+        <div class="file">examples/07_compile_optimize.py (optional: pip install dspy)</div>
+      </details>
+    </div>
+  </div>
+</div></section>
+
+<section id="output"><div class="wrap">
+  <h2>Live run output — real, on free models</h2>
+  <p>Every rung below was executed against <b>OpenRouter free models</b> (no paid key). Output is real and
+  unedited. Free models vary in quality — see the honest note under L6.</p>
+
+<pre><b>$ python 00_raw_prompt.py</b>
+Critical</pre>
+
+<pre><b>$ python 01_typed_function.py</b>
+Triage(urgency='medium', reason='All users are experiencing delayed or failed payments.')
+Triage(urgency='low', reason='Minor typo in the about page footer requiring correction')</pre>
+
+<pre><b>$ python 02_composition.py</b>
+AI is transforming the way we program.          # pipe(translate_en, summarize)
+AI Is Rewriting the Rules of Programming         # pipe(translate_en, to_title) — same nodes</pre>
+
+<pre><b>$ python 03_extends_oop.py</b>
+- DSPy compiles natural language prompts into executable model specifications.
+- LangGraph executes deterministic, stateful agent workflows as structured graphs.
+- Agent Spec defines agent behaviors and capabilities as structured data schemas.
+THERE IS NO LARGEST PRIME NUMBER; EUCLID PROVED OVER 2,000 YEARS AGO THAT THERE ARE INFINITELY MANY OF THEM.</pre>
+
+<pre><b>$ python 04_declarative_spec.py</b>
+[summarizer]
+- Ada Lovelace and Charles Babbage met in 1833.
+- Their discussion focused on the Analytical Engine.
+
+[translator]
+Ada Lovelace a rencontré Charles Babbage en 1833 pour discuter de la machine analytique.
+
+[extractor]
+{"people": ["Ada Lovelace", "Charles Babbage"], "dates": ["1833"]}</pre>
+
+<pre><b>$ python 05_pipe_verify_gate.py</b>   ★ the keystone
+round 1: PASS — all tests passed
+
+--- verified code ---
+def is_prime(n: int) -&gt; bool:
+    if n &lt; 2:
+        return False
+    if n % 2 == 0:
+        return n == 2
+    i = 3
+    while i * i &lt;= n:
+        if n % i == 0:
+            return False
+        i += 2
+    return True</pre>
+
+<pre><b>$ python 06_capability_gateway.py</b>
+[routed -&gt; billing]  I was charged twice this month!
+I'm sorry to hear about the duplicate charge— ... could you please provide the dates and amounts?
+
+[routed -&gt; tech]  The app crashes when I click login
+The issue you're encountering—where the app crashes when you click "login"—can stem from several factors ...
+
+[routed -&gt; sales]  Can I upgrade to the team plan?
+Absolutely! 🎉 We'd love to help you level up to our Team plan ...</pre>
+
+  <p style="font-size:14px;color:var(--mut)"><b>Honest note (this is the L6 gap, live):</b> on a weaker
+  free model, an earlier run mis-routed “upgrade to the team plan” to <code>tech</code> instead of
+  <code>sales</code>. Capability matching is only as good as the router model — exactly the unsolved gap
+  listed below. The deterministic rungs (L5) don't have this problem: the gate is code.</p>
+
+<pre><b>$ pip install dspy && python 07_compile_optimize.py</b>
+Bootstrapped 4 full traces after 3 examples for up to 1 rounds.
+high                                              # compiled prompt classifies the held-out ticket</pre>
+</div></section>
+
+<section id="scorecard"><div class="wrap">
+  <h2>Honest scorecard</h2>
+  <p>How mature is the <em>tooling</em> for each rung across the ecosystem — not whether you can hack it
+  yourself, but whether there's a clean, standard way.</p>
+  <table>
+    <tr><th>Rung</th><th>Where it stands</th><th>Status</th></tr>
+    <tr><td>L0–L2 prompt · function · compose</td><td>Solved. Pydantic, DSPy signatures, LCEL, structured outputs.</td><td class="s">✓</td></tr>
+    <tr><td>L3 extends / OOP</td><td>Works via host language; no agent-native inheritance or type system.</td><td class="s">◐</td></tr>
+    <tr><td>L4 declarative spec</td><td>Open Agent Spec, ADL exist but compete; "extends" is composition-by-reference, not real inheritance.</td><td class="s">◎</td></tr>
+    <tr><td>L5 pipe + verify gate</td><td><b>The consensus 2026 architecture.</b> LangGraph + Temporal + verify gate.</td><td class="s">✓</td></tr>
+    <tr><td>L6 capability gateway</td><td>Early. A2A Agent Cards, agentgateway. Matching NL→agent is still fuzzy.</td><td class="s">◐</td></tr>
+    <tr><td>L7 compile / optimize</td><td>Real and active (DSPy, GEPA) but niche; trajectory-level is still RL-shaped.</td><td class="s">◎</td></tr>
+  </table>
+</div></section>
+
+<section id="gaps"><div class="wrap">
+  <h2>The white space</h2>
+  <p>Where the ladder is still missing rungs — i.e. where the opportunity is:</p>
+  <table>
+    <tr><th>Gap</th><th>Why it's open</th></tr>
+    <tr><td>No standard agent language</td><td>Open Agent Spec, ADL, LangGraph, MS Agent Framework all compete; no SQL-of-agents has won.</td></tr>
+    <tr><td>"Extends" is shallow</td><td>Spec delegation exists; real interface/inheritance with capability type-checking does not.</td></tr>
+    <tr><td>Capability matching is unreliable</td><td>Routing a request to the right agent is either dumb (keywords) or expensive (an LLM call per route).</td></tr>
+    <tr><td>Trajectory optimization unsolved</td><td>DSPy/GEPA tune nodes; improving a whole multi-step coding agent still leans on RL.</td></tr>
+    <tr><td>No typed, verifiable runtime</td><td>Static verification of agent graphs (Agentproof) is research-stage, not tooling. A Rust-grade version barely exists.</td></tr>
+  </table>
+</div></section>
+
+<section id="papers"><div class="wrap">
+  <h2>Lineage &amp; sources</h2>
+  <p class="ref">Oracle. <b>Open Agent Specification (Agent Spec)</b> — a framework-agnostic declarative language for agents. <a href="https://github.com/oracle/agent-spec">github.com/oracle/agent-spec</a> · <a href="https://arxiv.org/abs/2510.04173">arXiv:2510.04173</a></p>
+  <p class="ref"><b>A Declarative Language for Building &amp; Orchestrating LLM-Powered Agent Workflows.</b> <a href="https://arxiv.org/abs/2512.19769">arXiv:2512.19769</a></p>
+  <p class="ref">Khattab et al. <b>DSPy</b> — programming, not prompting. <a href="https://dspy.ai">dspy.ai</a> · <b>GEPA: Reflective Prompt Evolution Can Outperform RL.</b> <a href="https://arxiv.org/abs/2507.19457">arXiv:2507.19457</a></p>
+  <p class="ref"><b>Structured AI coding workflow: deterministic + agentic nodes</b> (the generate→verify→fix loop). <a href="https://www.mindstudio.ai/blog/structured-ai-coding-workflow-deterministic-agentic-nodes">mindstudio.ai</a></p>
+  <p class="ref"><b>LLM Workflows: Patterns &amp; Production Architecture (2026).</b> <a href="https://www.morphllm.com/llm-workflows">morphllm.com/llm-workflows</a> · <b>LangGraph deterministic workflows.</b></p>
+  <p class="ref"><b>Agentproof: Static Verification of Agent Workflow Graphs.</b> <a href="https://arxiv.org/abs/2603.20356">arXiv:2603.20356</a> · <b>Compiled AI</b> <a href="https://arxiv.org/abs/2604.05150">arXiv:2604.05150</a></p>
+  <p class="ref"><b>A2A</b> (Agent2Agent capability cards) &amp; <b>agentgateway</b> — the API-gateway-for-agents data plane.</p>
+</div></section>
+
+<section id="bottom"><div class="wrap">
+  <h2>Bottom line</h2>
+  <p class="big">The field is where databases were before SQL: every primitive exists in competing systems,
+  the <b>deterministic-pipe-with-a-verify-gate</b> pattern has clearly won for coding, but the unifying
+  <em>language</em> — typed, composable, verifiable — hasn't crystallized.</p>
+  <p>If you only make one model call, none of this matters — just prompt. The ladder pays off when you have
+  a multi-step system, a way to measure "good", and a refusal to hand-tune prompts forever. Build the pipe,
+  make it verifiable, call the model narrowly inside it. The rest is climbing.</p>
+</div></section>
+
+<footer><div class="wrap">
+  Runnable examples in <code>examples/</code> · free via OpenRouter · <code>export OPENROUTER_API_KEY=…</code> then <code>python 05_pipe_verify_gate.py</code>
+</div></footer>
+
+</body>
+</html>

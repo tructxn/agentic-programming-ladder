@@ -1,0 +1,12 @@
+# Agents declared as DATA, not code. A tiny generic runtime executes them.
+# Same core idea as Open Agent Spec / Agent Definition Language:
+# add a new agent by editing this file — no new Python.
+agents:
+  summarizer:
+    system: "Summarize the user's text in exactly 3 short bullet points."
+  translator:
+    system: "Translate the user's text into French. Output only the translation."
+  extractor:
+    system: >
+      Extract people and dates from the user's text as JSON:
+      {"people": [...], "dates": [...]}. Output only JSON.
